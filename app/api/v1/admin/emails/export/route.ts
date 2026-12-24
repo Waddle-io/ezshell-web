@@ -1,4 +1,5 @@
 import { getWebSessionUser } from "@/lib/auth";
+import { escapeCsvCell } from "@/lib/csv";
 import { getPool } from "@/lib/db";
 import { send } from "@/lib/http";
 
@@ -43,9 +44,8 @@ export async function GET(req: Request) {
     `);
   }
 
-  const escape = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
   const rows = ["email,source,created_at", ...result.rows.map((row) =>
-    [escape(row.email), escape(row.source), escape(row.created_at)].join(","),
+    [escapeCsvCell(row.email), escapeCsvCell(row.source), escapeCsvCell(row.created_at)].join(","),
   )];
 
   return new Response(`\ufeff${rows.join("\n")}`, {

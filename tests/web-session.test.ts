@@ -88,6 +88,16 @@ describe("rôle admin (ADMIN_EMAILS)", () => {
     expect((await getWebSessionUser(hexclaveCookie({ email: "boss@example.com" })))?.role).toBe("admin");
   });
 
+  it("ne promeut pas un e-mail admin non vérifié et retire un rôle précédemment accordé", async () => {
+    const cookie = hexclaveCookie({ email: "boss@example.com", verified: false });
+    const user = await getWebSessionUser(cookie);
+    expect(user?.role).toBe("user");
+
+    await db.query("UPDATE users SET role = 'admin' WHERE id = $1", [user?.id]);
+    expect((await getWebSessionUser(cookie))?.role).toBe("user");
+    expect((await db.query("SELECT role FROM users WHERE id = $1", [user?.id])).rows[0].role).toBe("user");
+  });
+
   it("promeut un compte existant dont l'e-mail est ajouté plus tard, et pas les autres", async () => {
     const cookie = hexclaveCookie({ email: "later@example.com" });
     expect((await getWebSessionUser(cookie))?.role).toBe("user");

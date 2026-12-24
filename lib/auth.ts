@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { resolveConfiguredAdminRole } from "./admin-role";
 import { recordAuditLog } from "./audit";
 import { getPool } from "./db";
 import { env } from "./env";
@@ -245,12 +246,13 @@ async function resolveLocalUserId(hx: HexclaveUser): Promise<string | null> {
 
   const waitlist = email ? await pool.query(`SELECT 1 FROM waitlist WHERE lower(email) = $1 LIMIT 1`, [email]) : { rowCount: 0 };
   const userId = randomUUID();
+  const role = resolveConfiguredAdminRole("user", email, hx.primaryEmailVerified, env.adminEmails);
   const created = await pool.query(
     `INSERT INTO users (id, email, github_id, role, newsletter_opt_in, auth_user_id)
      VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (auth_user_id) DO NOTHING
      RETURNING id`,
-    [userId, email, githubId, email && env.adminEmails.includes(email) ? "admin" : "user", (waitlist.rowCount ?? 0) > 0, hx.id],
+    [userId, email, githubId, role, (waitlist.rowCount ?? 0) > 0, hx.id],
   );
   if (!created.rowCount) {
     // Deux premières requêtes simultanées : l'autre a créé la ligne.
@@ -261,16 +263,16 @@ async function resolveLocalUserId(hx: HexclaveUser): Promise<string | null> {
   return userId;
 }
 
-async function loadUserRecord(userId: string): Promise<UserRecord | null> {
+async function loadUserRecord(userId: string, primaryEmailVerified: boolean): Promise<UserRecord | null> {
   const pool = getPool();
   const res = await pool.query(`SELECT ${USER_COLUMNS} FROM users u WHERE u.id = $1`, [userId]);
   if (!res.rowCount) return null;
   const user = res.rows[0] as UserRecord;
 
-  // Si l'email est dans env.adminEmails, accorder le rôle admin
-  if (user.email && env.adminEmails.includes(user.email.toLowerCase()) && user.role !== "admin") {
-    user.role = "admin";
-    await pool.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [user.id]);
+  const role = resolveConfiguredAdminRole(user.role, user.email, primaryEmailVerified, env.adminEmails);
+  if (role !== user.role) {
+    user.role = role;
+    await pool.query(`UPDATE users SET role = $1 WHERE id = $2`, [role, user.id]);
   }
   return user;
 }
@@ -282,7 +284,7 @@ export async function getWebSessionUser(cookieHeader: string | null): Promise<Us
   if (!hx) return null;
   try {
     const userId = await resolveLocalUserId(hx);
-    const user = userId ? await loadUserRecord(userId) : null;
+    const user = userId ? await loadUserRecord(userId, hx.primaryEmailVerified) : null;
     return user && user.status !== "banned" ? user : null;
   } catch (e) {
     console.error("[auth] Rattachement du compte impossible :", e);

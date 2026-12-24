@@ -46,7 +46,6 @@ export default function Footer() {
 
         <div className={styles.bottom}>
           <span>© {new Date().getFullYear()} {SITE.editor}. Licence MIT.</span>
-          <span>{FOOTER.by}</span>
         </div>
       </div>
     </footer>

@@ -4,7 +4,7 @@ export const SITE = {
   url: "https://ezshell.vercel.app",
   github: "https://github.com/Waddle-io/ezShell",
   email: "waddle.support@gmail.com",
-  editor: "Waddle_devTeam",
+  editor: "waddle",
   host: "Vercel Inc.",
   installCommand: "pipx install ezshell",
 } as const;
@@ -174,7 +174,6 @@ export const FINAL_CTA = {
 
 export const FOOTER = {
   tagline: "Ton terminal, en plus malin.",
-  by: "Un projet Waddle_devTeam",
   product: "Produit",
   resources: "Ressources",
   legal: "Légal",

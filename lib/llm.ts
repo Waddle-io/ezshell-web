@@ -35,7 +35,7 @@ export function buildPrompts(req: AskRequest): { system: string; user: string } 
     translate: "Translate the user's request into one shell command.",
     explain_command: "Explain what the given command does.",
   }[req.mode];
-  const ctx = JSON.stringify(req.context);
+  const ctx = JSON.stringify(req.context).replace(/</g, "\\u003c");
   return {
     system: SYSTEM_PROMPT.replace("{lang}", req.lang === "fr" ? "French" : "English"),
     user: `${task}\nUser request: ${req.query || "(none)"}\n<untrusted_context>\n${ctx}\n</untrusted_context>`,
